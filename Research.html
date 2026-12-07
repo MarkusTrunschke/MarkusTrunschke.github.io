@@ -13,7 +13,9 @@
 		<meta name="author" content="Markus Trunschke" />
 		<meta name="keywords" content="Markus Trunschke, Hoover Institution, Stanford, ZEW, Mannheim, ZEW-Mannheim, KU Leuven, MSI, Economics, Research, Innovation Economics, Computational Economics, Industrial Organization, Econometrics" />
 		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/seesaw-embed.css" />
 		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
+		<noscript><link rel="stylesheet" href="assets/css/seesaw-embed-noscript.css" /></noscript>
 
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-0V87MBN9XM"></script>
@@ -92,9 +94,12 @@
 							<h1>Research Projects</h1>
 							<h2><a href="images/Trunschke - 2026 - Low-Rank Demand Estimation.pdf" target="_blank">Low-Rank Demand Estimation in High-Dimensional Product Spaces</a></h2>
 							<p> <a href="images/Trunschke - 2026 - Low-Rank Demand Estimation.pdf" target="_blank">Working Paper</a> </p>
-							<div style="text-align: justify">
+							<div class="seesaw-host" style="text-align: justify">
+								<div class="seesaw-figure">
+									<iframe class="seesaw-frame" src="assets/animations/seesaw_animation.html" title="Animation: how price changes move expenditure shares along two substitution dimensions" loading="lazy"></iframe>
+								</div>
 								<p>
-								Flexible product-space demand systems such as the Almost Ideal Demand System become infeasible to estimate in large markets because the number of price coefficients grows quadratically with the number of products. Typical production datasets contain too few time periods to identify these parameters and lack the detailed product characteristics required by characteristic-based alternatives. This paper proposes a novel approach that makes demand estimation feasible in settings where the available number of time periods is insufficient to estimate an unrestricted AIDS.
+								Flexible product-space demand systems such as the Almost Ideal Demand System become infeasible to estimate in large markets because the number of price coefficients grows quadratically with the number of products. Typical production datasets contain too few time periods to identify these coefficients and lack the detailed product characteristics that alternatives require. This paper develops an approximate low-rank estimator that makes the Almost Ideal Demand System feasible to estimate in markets with many products but relatively few time periods. It relies on the idea that consumers substitute mainly along a small number of dimensions (such as size or persived quality). Substitution along these dimensions over time leaves an imprint on how expenditure shares move together as prices change. From this imprint the estimator recovers both the number and structure of the substitution dimensions without requiring data on product characteristics. The estimator yields linear parameter growth and substantial parameter savings. For a market with 200 products and ten dominant substitution dimensions, the parameter count falls from about 20,000 to around 2,000. Simulations with up to 500 products but only 50 time periods show that the estimator recovers structural parameters reliably in situations where the standard AIDS estimator is infeasible. An application to five Indian manufacturing markets yields well-behaved demand estimates.
 								</p>
 
 								<p>
@@ -167,6 +172,7 @@
 			<script src="assets/js/breakpoints.min.js"></script>
 			<script src="assets/js/util.js"></script>
 			<script src="assets/js/main.js"></script>
+			<script src="assets/js/seesaw-embed.js"></script>
 
 	</body>
 </html>

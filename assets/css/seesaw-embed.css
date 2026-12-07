@@ -1,0 +1,91 @@
+/*
+	Styles for the seesaw animation on Research.html.
+	Belongs to Research.html and seesaw-embed.js.
+*/
+
+	/* Host: the abstract, which contains the floated figure */
+
+		.seesaw-host {
+			display: flow-root;
+		}
+
+	/* Figure: a box with the aspect ratio of the animation */
+
+		.seesaw-figure {
+			--seesaw-gap: clamp(12px, 3vmin, 40px);
+			float: right;
+			position: relative;
+			top: 0.25em;
+			width: 40%;
+			aspect-ratio: 780 / 480;
+			margin: 0 0 1em 1.5em;
+		}
+
+	/* Frame: the iframe that holds the animation */
+
+		.seesaw-frame {
+			display: block;
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			border: solid 1px #c9c9c9;
+			border-radius: 4px;
+			background: #ffffff;
+		}
+
+	/* Narrow screens: the figure goes below the text */
+
+		@media screen and (max-width: 980px) {
+
+			.seesaw-host {
+				display: flex;
+				flex-direction: column;
+			}
+
+			.seesaw-figure {
+				order: 1;
+				float: none;
+				top: 0;
+				width: 100%;
+				margin: 0;
+			}
+
+		}
+
+	/* Backdrop: fades the page behind the expanded animation */
+
+		.seesaw-backdrop {
+			position: fixed;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			left: 0;
+			z-index: 10010;
+			background: #ffffff;
+			opacity: 0;
+			visibility: hidden;
+			transition: opacity 0.45s ease, visibility 0.45s;
+		}
+
+		.seesaw-figure.is-expanded .seesaw-backdrop {
+			opacity: 0.75;
+			visibility: visible;
+		}
+
+	/* Expanded: the frame is centred in the window and keeps its aspect ratio */
+
+		.seesaw-figure.is-expanded .seesaw-frame {
+			position: fixed;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			left: 0;
+			margin: auto;
+			z-index: 10011;
+			width: min(calc(100vw - 2 * var(--seesaw-gap)), calc((100vh - 2 * var(--seesaw-gap)) * 1.625));
+			width: min(calc(100vw - 2 * var(--seesaw-gap)), calc((100dvh - 2 * var(--seesaw-gap)) * 1.625));
+			height: min(calc(100vh - 2 * var(--seesaw-gap)), calc((100vw - 2 * var(--seesaw-gap)) / 1.625));
+			height: min(calc(100dvh - 2 * var(--seesaw-gap)), calc((100vw - 2 * var(--seesaw-gap)) / 1.625));
+		}

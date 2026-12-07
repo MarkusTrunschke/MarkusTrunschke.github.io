@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seesaw recorder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,700&amp;display=swap">
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  #stage { display: block; width: 100vw; height: 100vh;
+           font-family: "Source Sans Pro", Helvetica, sans-serif;
+           transition: opacity 0.45s ease, filter 0.45s ease; }
+  .th { font-size: 14px; font-weight: 700; fill: #585858; }
+  .ts { font-size: 12px; font-weight: 400; fill: #585858; }
+  .dot circle { fill: #f4f4f4; stroke: #585858; stroke-width: 0.5; }
+  .dot text { font-size: 12px; font-weight: 400; fill: #585858; }
+  .arr { fill: #444444; stroke: #444444; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: round; }
+  .wire { fill: none; stroke-width: 1; opacity: 0.4; }
+  .rod { fill: none; stroke-width: 1.2; opacity: 0.5; }
+  .pivot { fill: none; stroke: #585858; stroke-width: 1; }
+  .base { stroke: #000; stroke-opacity: 0.14; stroke-width: 0.5; }
+  .trace { fill: none; stroke: #333333; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .pen { fill: #333333; }
+  .now { stroke: #888888; stroke-width: 0.5; stroke-dasharray: 3 3; }
+  .joint { fill: #fff; stroke-width: 1.5; }
+  .bar { fill: none; stroke-width: 6; stroke-linecap: butt; }
+  .step { stroke: #888888; stroke-width: 1; }
+  /* stopped: the diagram fades to grey */
+  .is-stopped #stage { opacity: 0.4; filter: grayscale(1); }
+
+  /* both buttons: bare, positioned inside the frame, drawn in currentColor */
+  .ctl { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #585858;
+         cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.2s ease-in-out; }
+  .ctl:focus { outline: none; }
+  /* hover and keyboard focus turn rings and icons pink */
+  .ctl:hover, .ctl:focus-visible { color: #f2849e; }
+  .ctl svg { display: block; }
+
+  /* play and pause: an invisible button over the whole frame */
+  #toggle { top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+  .ring { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+          border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px currentColor;
+          opacity: 0; transition: opacity 0.2s ease; }
+  .is-stopped .ring, #toggle:focus-visible .ring { opacity: 1; }
+  .ring svg { width: 24px; height: 24px; margin: 16px; fill: currentColor; }
+  .play, .is-stopped .pause { display: none; }
+  .is-stopped .play { display: inline; }
+
+  /* expand: a small button in the bottom left corner, shown only when embedded; smaller in frames under 400 px wide, to stay clear of product F */
+  #expand { left: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 4px;
+            background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 2px currentColor; }
+  #expand[hidden] { display: none; }
+  #expand svg { width: 14px; height: 14px; margin: 7px; fill: none; stroke: currentColor; stroke-width: 2; }
+  @media (max-width: 399.98px) {
+    #expand { left: 4px; bottom: 4px; width: 24px; height: 24px; }
+    #expand svg { width: 12px; height: 12px; margin: 6px; }
+  }
+  .shrink, .is-expanded .grow { display: none; }
+  .is-expanded .shrink { display: inline; }
+</style>
+</head>
+<body>
+<svg id="stage" viewBox="20 27 780 480" preserveAspectRatio="xMidYMid meet" role="img"
+     aria-label="Price changes press on the seats of six products on two seesaws. Each seesaw sinks on the side with more pressure, and its seats push rods that move six pens, which record each product's expenditure share on paper moving to the right.">
+  <defs>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="744" y1="0" x2="780" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="paperMask" maskUnits="userSpaceOnUse" x="601" y="60" width="199" height="440">
+      <rect x="601" y="60" width="199" height="440" fill="url(#fade)"/>
+    </mask>
+  </defs>
+  <text class="th" x="40" y="58">Price changes</text>
+  <text class="th" x="300" y="58" text-anchor="middle">Consumers substitute</text>
+  <text class="th" x="668" y="58" text-anchor="middle">Recorded Shares</text>
+  <text class="ts" x="190" y="98">premium</text>
+  <text class="ts" x="410" y="98" text-anchor="end">budget</text>
+  <text class="ts" x="190" y="441">regular</text>
+  <text class="ts" x="410" y="441" text-anchor="end">light</text>
+</svg>
+<button class="ctl" id="toggle" type="button" aria-label="Pause animation">
+  <span class="ring"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <path class="pause" d="M5.5 4.5h3v11h-3zM11.5 4.5h3v11h-3z"/>
+    <path class="play" d="M7 4.5 16 10 7 15.5z"/>
+  </svg></span>
+</button>
+<button class="ctl" id="expand" type="button" aria-label="Expand animation" hidden>
+  <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <path class="grow" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/>
+    <path class="shrink" d="M8 3v5H3M12 3v5h5M12 17v-5h5M8 17v-5H3"/>
+  </svg>
+</button>
+<script>
+(() => {
+  'use strict';
+
+  // ---- settings ------------------------------------------------------------
+  const SEC_PER_YEAR = 1.1;   // animation speed
+  const WINDOW = 15;          // years the paper holds
+  const SEED = 20261206;      // same run every time; change it for another run
+  const PLAY_SECONDS = 30;    // seconds of play in view before it stops; each press of play gives as much again
+
+  // ---- model: share movement = V D V' ln P + a small product-specific shock --
+  const NAMES = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const SEATS = [[3, 2, 1, -1, -2, -3], [2, 1, -3, -2, -1, 3]];  // orthogonal, each sums to zero
+  const NORM = SEATS.map(v => Math.hypot(...v));
+  const V = SEATS.map((v, k) => v.map(x => x / NORM[k]));
+  const D = [-0.60, -0.36];
+
+  let state = SEED >>> 0;
+  const rnd = () => {                      // uniform on (-1, 1)
+    state = (state + 0x6D2B79F5) >>> 0;
+    let x = Math.imul(state ^ (state >>> 15), 1 | state);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 2147483648 - 1;
+  };
+
+  // One draw per year, generated in order and kept only while it is on the paper.
+  const years = [];
+  let base = -1, ar = [0, 0];
+  const makeYear = n => {
+    ar = ar.map(a => 0.6 * a + 0.8 * rnd());
+    const f = [Math.sin(2 * Math.PI * n / 13 - 0.6) + 0.22 * ar[0],           // slow price swing along seesaw 1
+               1.1 * Math.sin(2 * Math.PI * n / 3.6 + 1.22) + 0.22 * ar[1]];  // fast price swing along seesaw 2
+    const p = NAMES.map((_, j) => V[0][j] * f[0] + V[1][j] * f[1] + 0.43 * rnd());   // log prices
+    const psi = D.map((d, k) => d * V[k].reduce((sum, v, j) => sum + v * p[j], 0));  // tilt of each seesaw
+    const e = NAMES.map(() => 0.05 * rnd());                                        // small shock
+    const w = NAMES.map((_, j) => V[0][j] * psi[0] + V[1][j] * psi[1] + e[j]);     // share movement
+    return { p, w, e };
+  };
+  const year = n => {
+    while (base + years.length <= n) years.push(makeYear(base + years.length));
+    return years[n - base];
+  };
+  const at = (t, pick) => {                // smooth curve through the yearly values
+    const n = Math.floor(t), s = t - n;
+    const y0 = pick(year(n - 1)), y1 = pick(year(n)), y2 = pick(year(n + 1)), y3 = pick(year(n + 2));
+    return 0.5 * (2 * y1 + (y2 - y0) * s + (2 * y0 - 5 * y1 + 4 * y2 - y3) * s * s + (3 * y1 - y0 - 3 * y2 + y3) * s * s * s);
+  };
+  const pickP = NAMES.map((_, j) => y => y.p[j]);
+  const pickW = NAMES.map((_, j) => y => y.w[j]);
+  const pickE = NAMES.map((_, j) => y => y.e[j]);
+
+  // ---- layout --------------------------------------------------------------
+  const LANE_Y = j => 128 + 57 * j;        // price rows and recorder lanes
+  const DOT_X = 52, ARROW_X = 84, WIRE_X = 96;
+  const CX = 300, CY = [191, 371], U = 32, HALF = 110, SEAT_UP = 14.5, R = 10;
+  const COLOR = ['#7F77DD', '#1D9E75'];
+  const XB = [546, 560], XC = 588, X0 = 601, XR = 780, PPY = (XR - X0) / WINDOW, SUB = 8;
+  const ARROW_PX = 18;                     // arrow length per unit of log price
+  const FADE_PX = [2, 6];                  // short arrows fade: invisible up to 2 px, fully drawn from 6 px
+  const PX_PER_SHARE = 40;                 // pen offset per unit of share movement, the same for both seesaws
+  const G = NORM.map(n => PX_PER_SHARE / (U * n));   // tilt gain: U * NORM[k] * G[k] = PX_PER_SHARE
+  const SEAT_X = SEATS.map(v => v.map(s => -s * U)); // signed seat distance from the pivot, right is positive
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('stage');
+  const el = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  };
+  const dot = (name, id, x, y) => {        // a product: a circle with its letter
+    const g = el('g', { class: 'dot' });
+    if (id) g.id = id;
+    el('circle', { r: R }, g);
+    el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g).textContent = name;
+    if (x !== undefined) g.setAttribute('transform', `translate(${x} ${y})`);
+    return g;
+  };
+  const f2 = v => v.toFixed(2);
+  const setLine = (e, x1, y1, x2, y2) => {
+    e.setAttribute('x1', f2(x1)); e.setAttribute('y1', f2(y1));
+    e.setAttribute('x2', f2(x2)); e.setAttribute('y2', f2(y2));
+  };
+  const move = (e, x, y) => e.setAttribute('transform', `translate(${f2(x)} ${f2(y)})`);
+
+  // Back to front: connecting lines and rods, paper, prices, seesaws, recorder.
+  const wire = COLOR.map((c, k) => { const g = el('g', { class: 'wire', stroke: c }); return NAMES.map(n => el('line', { id: `wire-${k}-${n}` }, g)); });
+  const rod = COLOR.map((c, k) => { const g = el('g', { class: 'rod', stroke: c }); return NAMES.map(n => el('line', { id: `rod-${k}-${n}` }, g)); });
+  NAMES.forEach((_, j) => el('line', { class: 'base', x1: XB[0] - 8, y1: LANE_Y(j), x2: XR, y2: LANE_Y(j) }));
+  el('line', { class: 'now', id: 'now', x1: X0, y1: LANE_Y(0) - 50, x2: X0, y2: LANE_Y(5) + 55 });
+  const paper = el('g', { id: 'paper', mask: 'url(#paperMask)' });
+  const trace = NAMES.map(n => el('polyline', { class: 'trace', id: `trace-${n}` }, paper));
+  const labels = new Map();
+  const priceArrow = NAMES.map((n, j) => { dot(n, null, DOT_X, LANE_Y(j)); return el('path', { class: 'arr', id: `price-${n}` }); });
+  const plank = [], joint = [], seat = [], press = [];
+  COLOR.forEach((c, k) => {
+    el('polygon', { class: 'pivot', id: `pivot-${k}`, points: `${CX},${CY[k] + 3} ${CX - 10},${CY[k] + 20} ${CX + 10},${CY[k] + 20}` });
+    plank[k] = el('line', { id: `plank-${k}`, stroke: c, 'stroke-width': 3, 'stroke-linecap': 'round' });
+    joint[k] = NAMES.map(n => el('circle', { class: 'joint', id: `joint-${k}-${n}`, r: 2.6, stroke: c }));
+    seat[k] = NAMES.map(n => dot(n, `seat-${k}-${n}`));
+    press[k] = NAMES.map(n => el('path', { class: 'arr', id: `press-${k}-${n}` }));
+  });
+  const step = [], bar = [], end = [], carriage = [], pen = [];
+  NAMES.forEach((n, j) => {
+    step[j] = [el('line', { class: 'step', id: `step1-${n}` }), el('line', { class: 'step', id: `step2-${n}` })];
+    bar[j] = COLOR.map((c, k) => el('line', { class: 'bar', id: `bar-${k}-${n}`, stroke: c }));
+    end[j] = COLOR.map((c, k) => el('circle', { class: 'joint', id: `end-${k}-${n}`, r: 2.6, stroke: c }));
+    carriage[j] = dot(n, `carriage-${n}`);
+    pen[j] = el('circle', { class: 'pen', id: `pen-${n}`, r: 3 });
+  });
+
+  // ---- drawing -------------------------------------------------------------
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const arrowPath = (x, y0, y1) => {          // tail (x, y0), tip (x, y1)
+    const L = Math.abs(y1 - y0);
+    if (L < 0.5) return '';
+    const dir = Math.sign(y1 - y0), hl = Math.min(6, 0.6 * L), hw = Math.min(4, 0.45 * L + 1), yb = y1 - dir * hl;
+    return `M${f2(x)} ${f2(y0)}L${f2(x)} ${f2(yb)}M${f2(x - hw)} ${f2(yb)}L${f2(x)} ${f2(y1)}L${f2(x + hw)} ${f2(yb)}Z`;
+  };
+
+  const draw = t => {
+    // Price arrows: up when the price is above its average, down when below.
+    const p = NAMES.map((_, j) => at(t, pickP[j]));
+    const A = p.map(v => ARROW_PX * v);
+    const op = A.map(a => f2(clamp((Math.abs(a) - FADE_PX[0]) / (FADE_PX[1] - FADE_PX[0]), 0, 1)));
+    NAMES.forEach((_, j) => {
+      priceArrow[j].setAttribute('d', arrowPath(ARROW_X, LANE_Y(j) + A[j] / 2, LANE_Y(j) - A[j] / 2));
+      priceArrow[j].setAttribute('opacity', op[j]);
+    });
+
+    // Seesaws: the plank sinks on the side with more weighted pressure; each seat mirrors its price arrow as pressure.
+    const h = [[], []], jointXY = [[], []];
+    COLOR.forEach((_, k) => {
+      const psi = D[k] * V[k].reduce((sum, v, j) => sum + v * p[j], 0);
+      const sn = G[k] * psi, cs = Math.sqrt(1 - sn * sn);
+      setLine(plank[k], CX - HALF * cs, CY[k] - HALF * sn, CX + HALF * cs, CY[k] + HALF * sn);
+      NAMES.forEach((_, j) => {
+        const x = SEAT_X[k][j], jx = CX + x * cs, jy = CY[k] + x * sn;
+        h[k][j] = -x * sn;
+        jointXY[k][j] = [jx, jy];
+        joint[k][j].setAttribute('cx', f2(jx)); joint[k][j].setAttribute('cy', f2(jy));
+        const sx = jx + SEAT_UP * sn, sy = jy - SEAT_UP * cs, yb = sy - R - 2;
+        move(seat[k][j], sx, sy);
+        press[k][j].setAttribute('d', A[j] >= 0 ? arrowPath(sx, yb - A[j], yb) : arrowPath(sx, yb, yb + A[j]));
+        press[k][j].setAttribute('opacity', op[j]);
+        const d = Math.hypot(sx - WIRE_X, sy - LANE_Y(j));
+        setLine(wire[k][j], WIRE_X, LANE_Y(j), sx - (sx - WIRE_X) * (R + 1) / d, sy - (sy - LANE_Y(j)) * (R + 1) / d);
+      });
+    });
+
+    // Recorder: purple push from the rest level, teal push on top of it, carriage and pen at the end.
+    const penY = [];
+    NAMES.forEach((_, j) => {
+      const yl = LANE_Y(j), y1 = yl - h[0][j], y2 = y1 - h[1][j];
+      const yc = y2 - PX_PER_SHARE * at(t, pickE[j]);
+      penY[j] = yc;
+      setLine(step[j][0], XB[0], y1, XB[1], y1);
+      setLine(step[j][1], XB[1], y2, XC - R, yc);
+      setLine(bar[j][0], XB[0], yl, XB[0], y1);
+      setLine(bar[j][1], XB[1], y1, XB[1], y2);
+      end[j][0].setAttribute('cx', XB[0]); end[j][0].setAttribute('cy', f2(y1));
+      end[j][1].setAttribute('cx', XB[1]); end[j][1].setAttribute('cy', f2(y2));
+      setLine(rod[0][j], jointXY[0][j][0], jointXY[0][j][1], XB[0], y1);
+      setLine(rod[1][j], jointXY[1][j][0], jointXY[1][j][1], XB[1], y2);
+      move(carriage[j], XC, yc);
+      pen[j].setAttribute('cx', X0); pen[j].setAttribute('cy', f2(yc));
+    });
+
+    // Paper: what was written at time tau sits (t - tau) * PPY to the right of the pens.
+    const tOld = Math.max(0, t - WINDOW), xOf = tau => X0 + (t - tau) * PPY;
+    const EPS = 0.1 / PPY;                   // points at least 0.1 px apart, so no two share a rounded x
+    const taus = [];
+    for (let i = Math.ceil((t - EPS) * SUB) - 1; i / SUB > tOld + EPS; i--) taus.push(i / SUB);
+    if (t - tOld > EPS) taus.push(tOld);
+    NAMES.forEach((_, j) => {
+      const pts = [`${X0.toFixed(1)},${penY[j].toFixed(1)}`];
+      for (const tau of taus) pts.push(`${xOf(tau).toFixed(1)},${(LANE_Y(j) - PX_PER_SHARE * at(tau, pickW[j])).toFixed(1)}`);
+      trace[j].setAttribute('points', pts.join(' '));
+    });
+
+    // Year labels travel with the paper.
+    const shown = xOf(0) <= XR + 40 ? [1] : [];
+    for (let Y = Math.max(5, 5 * Math.ceil((t + 1 - (XR + 40 - X0) / PPY) / 5)); Y - 1 <= t; Y += 5) shown.push(Y);
+    for (const Y of shown) {
+      let node = labels.get(Y);
+      if (!node) {
+        node = el('text', { class: 'ts year', y: LANE_Y(5) + 72, 'text-anchor': 'middle' }, paper);
+        node.textContent = 'year ' + Y;
+        labels.set(Y, node);
+      }
+      const x = xOf(Y - 1);
+      node.setAttribute('x', x.toFixed(1));
+      node.setAttribute('opacity', clamp((x - X0) / 24, 0, 1).toFixed(2));
+    }
+    for (const [Y, node] of labels) if (!shown.includes(Y)) { node.remove(); labels.delete(Y); }
+
+    // Forget the years that have left the paper.
+    const keep = Math.floor(tOld) - 2;
+    if (keep - base > 32) { years.splice(0, keep - base); base = keep; }
+  };
+
+  // ---- clock ---------------------------------------------------------------
+  let t = 0, last = null;
+  let playLeft = PLAY_SECONDS;   // seconds of play left
+  let stopped = false;           // stopped by the time limit or by the visitor
+  let inView = false;            // at least half of the diagram is on screen
+  let raf = 0;                   // pending frame request, 0 when none
+  const toggle = document.getElementById('toggle');
+  const expand = document.getElementById('expand');
+
+  const running = () => !stopped && inView && document.visibilityState === 'visible';
+
+  const frame = now => {
+    raf = 0;
+    if (last !== null) {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      t += dt / SEC_PER_YEAR;
+      playLeft -= dt;
+    }
+    last = now;
+    draw(t);
+    if (playLeft <= 0) {
+      stopped = true;
+      update();
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
+  };
+
+  const update = () => {
+    document.body.classList.toggle('is-stopped', stopped);
+    toggle.setAttribute('aria-label', stopped ? 'Play animation' : 'Pause animation');
+    if (running()) {
+      if (!raf) {
+        last = null;
+        raf = requestAnimationFrame(frame);
+      }
+    } else if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  };
+
+  // ---- visibility ----------------------------------------------------------
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      inView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      update();
+    }, { threshold: [0, 0.5] }).observe(svg);
+  } else {
+    inView = true;
+  }
+  document.addEventListener('visibilitychange', update);
+
+  // ---- play and pause ------------------------------------------------------
+  toggle.addEventListener('click', () => {
+    if (stopped) {
+      stopped = false;
+      playLeft = PLAY_SECONDS;
+    } else {
+      stopped = true;
+    }
+    update();
+  });
+
+  // ---- expand button -------------------------------------------------------
+  let expanded = false;
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent) return;
+      if (!event.data || typeof event.data !== 'object' || event.data.type !== 'seesaw:state') return;
+      expanded = (event.data.expanded === true);
+      expand.hidden = false;
+      document.body.classList.toggle('is-expanded', expanded);
+      expand.setAttribute('aria-label', expanded ? 'Collapse animation' : 'Expand animation');
+    });
+    expand.addEventListener('click', () => {
+      window.parent.postMessage({ type: expanded ? 'seesaw:collapse' : 'seesaw:expand' }, '*');
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && expanded) {
+        window.parent.postMessage({ type: 'seesaw:collapse' }, '*');
+      }
+    });
+    window.parent.postMessage({ type: 'seesaw:ready' }, '*');
+  }
+
+  draw(0);
+  update();
+})();
+</script>
+</body>
+</html>
